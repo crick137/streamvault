@@ -33,8 +33,18 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (preprod UI) ---
+# Long-running. Not part of `just test` (that suite has no browser wallet).
+frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · preprod UI{{NORMAL}}'
+    @just -f frontend/Justfile dev
+
+build-frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · building{{NORMAL}}'
+    @just -f frontend/Justfile build
+
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain
+build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
@@ -46,6 +56,7 @@ test: build-on-chain test-on-chain test-off-chain test-integration
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
+    just -f frontend/Justfile clean
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     rm -rf logs yaci-cli.history

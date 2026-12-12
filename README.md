@@ -28,7 +28,7 @@ scenario, the specification, and the preprod UI.
 From the repository root, with `aiken`, `just`, and Node 22+ on `PATH`:
 
 ```bash
-just build      # compile the validator and write blueprint/plutus.json
+just build      # validator, off-chain library, and the frontend
 just test       # on-chain tests, off-chain tests, then a throwaway devnet
 just frontend   # preprod UI (see frontend/.env.example)
 just clean      # remove build artifacts
@@ -52,12 +52,12 @@ npx tsx src/cli.ts list
 
 ## Preprod
 
-The frontend targets preprod. These identifiers are filled in after that
-deployment:
+The frontend targets preprod. Copy `frontend/.env.example` to `frontend/.env`
+and set `VITE_BLOCKFROST_PROJECT_ID` (a Blockfrost preprod project id) or
+`VITE_DEMETER_API_KEY`. Then `just frontend` serves the UI. It reads the
+compiled script from `blueprint/plutus.json` (produced by `just build`).
+
+These identifiers are filled in after that deployment:
 
 - Script address: TODO
 - Policy ID: TODO
-
-The UI reads the compiled script from `blueprint/plutus.json` (produced by
-`just build`) and the provider key from `frontend/.env`. See
-`frontend/.env.example`.

@@ -1,0 +1,31 @@
+# Frontend component — StreamVault preprod UI
+#
+# Reads the vesting script address from ../blueprint/plutus.json. The provider
+# key lives in .env (see .env.example). Lock, claim and cancel go through
+# streamvault-off-chain, which delegates datum encoding and transaction parts
+# to @contracts-library/meshjs (ContractsLibrary layer 1, used as-is).
+#
+# `dev` is the long-running server. The root `just frontend` recipe calls it.
+# This component is not part of the aggregated `just test` (no browser wallet).
+
+# Install dependencies only when package.json or the lockfile is newer.
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ] || [ package-lock.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# The page imports the built off-chain library and the blueprint.
+_ensure-lib:
+    @if [ ! -f ../blueprint/plutus.json ]; then just -f ../on-chain/Justfile build; fi
+    @if [ ! -f ../off-chain/dist/index.js ] || [ ../off-chain/src/contract.ts -nt ../off-chain/dist/index.js ] || [ ../blueprint/plutus.json -nt ../off-chain/dist/index.js ]; then just -f ../off-chain/Justfile build; fi
+
+build: _install _ensure-lib
+    npm run build
+
+test: _install _ensure-lib
+    npm test
+
+# One-command preprod UI. Ctrl-C to stop.
+dev: _install _ensure-lib
+    npm run dev -- --host 127.0.0.1 --port 5173
+
+clean:
+    @rm -rf node_modules dist
