@@ -3,7 +3,7 @@ version = "0.0.0"
 compiler = "v1.1.24"
 plutus = "v3"
 license = "Apache-2.0"
-description = "On-chain validators for streamvault"
+description = "StreamVault linear vesting validator (ContractsLibrary layer-1 use)"
 
 [repository]
 user = "streamvault"
@@ -13,6 +13,13 @@ platform = "github"
 [[dependencies]]
 name = "aiken-lang/stdlib"
 version = "v4.0.0"
+source = "github"
+
+# Finished linear-vesting predicates. StreamVault does not reimplement them;
+# validators/linear_vesting.ak is a thin dispatcher over this library.
+[[dependencies]]
+name = "input-output-hk/contracts-library-aiken"
+version = "v0.2.0"
 source = "github"
 
 [config]
