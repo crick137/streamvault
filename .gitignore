@@ -13,6 +13,15 @@ node_modules/
 # The off-chain secrets file (MNEMONIC). The root .env is the shared
 # connection seam and is committed.
 off-chain/.env
+# Frontend provider key. frontend/.env.example is committed.
+frontend/.env
+
+# Devnet logs. Yaci prints throwaway keys into these.
+devnet/.yaci-devnet.log
+devnet/logs/
+devnet/yaci-cli.history
+logs/
+yaci-cli.history
 
 # IDE
 .idea/

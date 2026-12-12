@@ -122,7 +122,7 @@ else
 fi
 DEVNET_PID=$!
 
-echo "Waiting for the devnet node, indexer and faucet (up to 150s) ..."
+echo "Waiting for the devnet node, indexer and faucet (up to 360s) ..."
 node -e "
 const url = '${API_URL}blocks/latest';
 const adminUrl = 'http://localhost:10000/local-cluster/api/admin/devnet/tip';
@@ -130,9 +130,12 @@ const faucetUrl = 'http://localhost:10000/local-cluster/api/addresses/topup';
 // An enterprise address with an all-zero key hash. Nobody can spend from it,
 // so the probe's ADA never shows up in a test wallet.
 const probeAddress = 'addr_test1vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqd9tg5t';
-const deadline = Date.now() + 150000;
+// Cold Yano bootstrap plus the store's own tip sync runs past 150s on this
+// machine: the indexer only started serving as that shorter gate expired.
+const deadline = Date.now() + 360000;
 let firstHeight;
 let chainReady = false;
+let lastChain = 'no response';
 let lastFaucet = 'no response';
 const probe = async () => {
   try {
@@ -151,7 +154,14 @@ const probe = async () => {
           // HTTP 200 (including a genesis/bootstrapped tip) is not readiness:
           // wait for the live node to forge and the indexer to catch up.
           chainReady = tip.blockNumber > firstHeight && block.height >= firstHeight;
+          if (!chainReady) {
+            lastChain = 'node ' + tip.blockNumber + ' indexer ' + block.height + ' first ' + firstHeight;
+          }
+        } else {
+          lastChain = 'unparsed tip or height';
         }
+      } else {
+        lastChain = 'HTTP indexer ' + res.status + ' admin ' + admin.status;
       }
     }
     // A moving chain doesn't mean the faucet can submit yet: on slow machines
@@ -168,12 +178,14 @@ const probe = async () => {
       lastFaucet = 'HTTP ' + res.status + ' ' + (await res.text());
     }
   } catch (err) {
-    if (chainReady) lastFaucet = String(err);
+    const message = err && err.message ? err.message : String(err);
+    if (chainReady) lastFaucet = message;
+    else lastChain = message;
   }
   if (Date.now() > deadline) {
     console.error(chainReady
       ? 'timed out waiting for the devnet faucet (last response: ' + lastFaucet + ')'
-      : 'timed out waiting for the devnet node and indexer');
+      : 'timed out waiting for the devnet node and indexer (last: ' + lastChain + ')');
     process.exit(1);
   }
   setTimeout(probe, 3000);

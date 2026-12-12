@@ -48,4 +48,5 @@ clean:
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
+    rm -rf logs yaci-cli.history
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

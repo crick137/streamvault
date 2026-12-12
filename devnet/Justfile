@@ -49,4 +49,6 @@ clean:
     @pid_file="$HOME/.yaci-cli/yaci-cli.pid"; if [ -f "$pid_file" ]; then pid="$(cat "$pid_file")"; if ps -p "$pid" -o comm= 2>/dev/null | grep -q yaci-cli; then kill "$pid"; fi; rm -f "$pid_file"; fi
     @pkill -f "$HOME/.yaci-cli/" 2>/dev/null || true
     @node scripts/set-env.mjs --clear
+    @rm -f .yaci-devnet.log yaci-cli.history
+    @rm -rf logs
     @echo "Cleared the devnet connection details from ../.env."
