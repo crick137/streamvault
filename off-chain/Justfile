@@ -1,5 +1,8 @@
-# Off-chain component (MeshJS) — GiftCard
+# Off-chain component (MeshJS) — StreamVault linear vesting
 # Part of streamvault
+#
+# Transaction parts come from @contracts-library/meshjs. This package wires
+# them to the blueprint, the CLI, and the devnet scenario.
 #
 # @meshsdk/core is pinned exactly in package.json. Since 1.9.2, MeshWallet
 # caches the wallet's UTxOs for 10 s; on 2.x a transaction's submit() clears
@@ -27,16 +30,24 @@ test: _install
 dev: _install
     npm run start
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# Lock lovelace for a beneficiary. Times are POSIX milliseconds or ISO-8601.
+# The signing wallet (MNEMONIC) becomes the locker. On a devnet the wallet is
+# topped up from the faucet. See .env.example.
+lock beneficiary lovelace start end recovery: _install
+    npx tsx src/cli.ts lock {{beneficiary}} {{lovelace}} {{start}} {{end}} {{recovery}}
 
-# Redeem the gift card produced by the create transaction <txhash>.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Beneficiary claims the vested portion of <txhash>#<index>. The signing
+# wallet must be the beneficiary.
+claim txhash index: _install
+    npx tsx src/cli.ts claim {{txhash}} {{index}}
+
+# Locker recovers the remainder of <txhash>#<index> after recovery time.
+cancel txhash index: _install
+    npx tsx src/cli.ts cancel {{txhash}} {{index}}
+
+# List vesting locks at the script address, with claimable lovelace.
+list: _install
+    npx tsx src/cli.ts list
 
 clean:
     @rm -rf node_modules dist

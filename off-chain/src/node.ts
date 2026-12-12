@@ -9,12 +9,12 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
-import { GiftCardContract } from "./contract.js";
+import { VestingContract } from "./contract.js";
 
 // Node-only helpers: reading configuration from the environment and wiring up a
 // provider + wallet. Importing this in a browser bundle would pull in `node:fs`
-// (via dotenv); frontends import the package root ("." → ./contract), which
-// already carries the bundled blueprint, and build their own BrowserWallet.
+// (via dotenv). Frontends import the package root, which carries the bundled
+// blueprint, and pass a CIP-30 wallet to `VestingContract` directly.
 
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
@@ -38,7 +38,7 @@ export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "blockfrost"; url: string };
 
-export type GiftCardEnv = {
+export type VestingEnv = {
   network: Network;
   networkId: 0 | 1;
   provider: ProviderConfig;
@@ -46,7 +46,7 @@ export type GiftCardEnv = {
 };
 
 export type EnvResult =
-  | { ok: true; env: GiftCardEnv }
+  | { ok: true; env: VestingEnv }
   | { ok: false; missing: string[] };
 
 /**
@@ -124,7 +124,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
  * the latest block's time and slot.
  */
 export async function resolveNetwork(
-  env: GiftCardEnv,
+  env: VestingEnv,
   provider: ChainProvider,
 ): Promise<NetworkInput> {
   if (env.provider.kind !== "yaci") return env.network;
@@ -142,38 +142,67 @@ export async function resolveNetwork(
   }
   const block = await provider.get("blocks/latest");
   const slot = Number(block?.slot);
-  const time = Number(block?.time);
-  if (!Number.isFinite(slot) || !Number.isFinite(time)) {
+  const timeMs = posixMs(block?.time);
+  if (!Number.isFinite(slot) || timeMs === undefined) {
     throw new Error("The devnet returned no latest block to derive its slot timing");
   }
   return customNetwork({
     name: "devnet",
     magic,
-    systemStart: time * 1000 - slot * slotLengthMs,
+    systemStart: timeMs - slot * slotLengthMs,
     slotLengthMs,
     epochLength,
   });
 }
 
+/** Blockfrost `time` is POSIX seconds; some indexers already return milliseconds. */
+export function posixMs(time: unknown): number | undefined {
+  const value = Number(time);
+  if (!Number.isFinite(value)) return undefined;
+  return value > 10_000_000_000 ? value : value * 1000;
+}
+
+/** POSIX milliseconds of the chain tip, from the indexer's latest block. */
+export async function chainNowMs(provider: ChainProvider): Promise<number> {
+  const block = await provider.get("blocks/latest");
+  const timeMs = posixMs(block?.time);
+  if (timeMs === undefined) {
+    throw new Error("The indexer returned no latest block time.");
+  }
+  return timeMs;
+}
+
+/** Poll the chain tip until its time is at least `targetMs`. */
+export async function waitUntilChainTime(
+  provider: ChainProvider,
+  targetMs: number,
+  timeoutMs = 180_000,
+): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  let last = 0;
+  while (Date.now() < deadline) {
+    last = await chainNowMs(provider);
+    if (last >= targetMs) return last;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error(
+    `Timed out waiting for chain time ${targetMs} (last tip ${last}).`,
+  );
+}
+
 /**
  * Wire up a provider (Yaci devnet or Demeter, per the environment), a
- * mnemonic-backed MeshWallet, and a GiftCardContract. The contract uses the
+ * mnemonic-backed MeshWallet, and a VestingContract. The contract uses the
  * blueprint bundled at build time. The wallet is initialized and ready to use.
- * Backend convenience; a frontend passes its CIP-30 wallet API and constructs
- * GiftCardContract directly.
  */
-export async function createGiftCardContractFromEnv(options: {
-  env: GiftCardEnv;
+export async function createVestingContractFromEnv(options: {
+  env: VestingEnv;
 }): Promise<{
-  contract: GiftCardContract;
+  contract: VestingContract;
   wallet: MeshWallet;
   provider: ChainProvider;
 }> {
   const { env } = options;
-  // The wallet and the contract share this one provider object on purpose:
-  // MeshWallet reads its UTxOs through the provider's shared cache (kept for
-  // 10 s), and each transaction's submit() clears that cache, so the next
-  // build sees the UTxOs the last one spent as gone.
   const provider = createProvider(env.provider);
   const wallet = new MeshWallet({
     networkId: env.networkId,
@@ -183,14 +212,16 @@ export async function createGiftCardContractFromEnv(options: {
   });
   await wallet.init();
 
-  const contract = new GiftCardContract({
+  const contract = new VestingContract({
     provider,
     network: await resolveNetwork(env, provider),
     wallet,
+    networkId: env.networkId,
   });
 
   return { contract, wallet, provider };
 }
+
 /**
  * On a local Yaci devnet, fund an address from the built-in faucet so a fresh
  * wallet has something to spend. No-op on Demeter (use a pre-funded wallet

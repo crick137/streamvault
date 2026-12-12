@@ -1,7 +1,7 @@
 {
   "name": "streamvault-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard bindings for streamvault — importable as a library",
+  "description": "Off-chain StreamVault linear vesting bindings — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -31,7 +31,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@contracts-library/meshjs": "next",
     "@meshsdk/core": "2.0.1",
+    "@meshsdk/core-cst": "2.0.1",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {
